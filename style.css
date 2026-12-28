@@ -41,9 +41,6 @@ p{color:#a7b1c1;line-height:1.75;margin:16px 0 28px}
 .social>img{width:16px;margin-right:-14px}
 .art{position:absolute;width:60%;right:-6%;aspect-ratio:1;display:grid;place-items:center}
 #knot{width:100%;position:absolute}
-#motion{position:absolute;bottom:12%;right:11%;width:35px;height:35px;display:grid;place-items:center;border:1px solid #ffffff36;border-radius:50%;opacity:.72}
-#motion img{width:15px}
-#motion:hover{opacity:1}
 .block,footer{border-top:1px solid var(--line);padding:65px 0 82px}
 #projects{padding-top:48px}
 .heading a,.email{gap:7px}
@@ -78,3 +75,14 @@ h1{font-size:9.45vw}.intro h2{font-size:5.1vw}
 .block,#projects{padding:40px 0}.heading h2{font-size:6.5vw}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+
+.social{flex-wrap:wrap;row-gap:14px}
+#copy{font:600 14px Manrope,sans-serif;padding:5px 0;text-align:left;min-width:76px}
+#copy:hover{color:white}
+.location{display:flex;align-items:center;gap:7px;color:inherit}
+.location img{width:16px}
+.location time{border-left:1px solid #343c4c;margin-left:6px;padding-left:13px;font-variant-numeric:tabular-nums}
+@media(max-width:540px){.social b{display:none}.location{flex-basis:100%}}
+
+#knot{cursor:grab;touch-action:pinch-zoom;user-select:none}
+#knot.dragging{cursor:grabbing}

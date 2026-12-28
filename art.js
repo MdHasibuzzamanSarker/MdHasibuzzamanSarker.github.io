@@ -34,7 +34,19 @@ for(let i=0;i<460;i++){
   points.push([x+r*nx,y+r*ny,z+r*nz,nx,ny,nz,j%11===0])
  }
 }
-function draw(t){
+// Rotate in screen coordinates so the knot follows the pointer at any orientation.
+const view=[[1,0,0],[0,1,0],[0,0,1]]
+function rotate(i,j,radians){
+ const a=view[i],b=view[j],c=cos(radians),s=sin(radians)
+ for(let k=0;k<3;k++){
+  const v=a[k]
+  a[k]=v*c-b[k]*s
+  b[k]=v*s+b[k]*c
+ }
+}
+rotate(2,0,.31)
+rotate(0,1,.42)
+function draw(){
  ctx.clearRect(-700,-700,1400,1400)
  ctx.globalCompositeOperation='lighter'
  ctx.fillStyle='#6db4ff'
@@ -42,34 +54,62 @@ function draw(t){
   ctx.globalAlpha=Math.max(0,1-Math.hypot(x,y)/690)*v
   ctx.fillRect(x,y,1+v*3,1+v*3)
  }
- const angle=.42+.21*sin(t),c=cos(angle),s=sin(angle),tilt=.31*cos(t*.82),p=cos(tilt),q=sin(tilt)
+ const [[a,b,c],[e,f,g],[h,i,j]]=view
  for(const [x,y,z,nx,ny,nz,line] of points){
-  const X=x*p+z*q,Z=z*p-x*q,N=nz*p-nx*q
+  const X=a*x+b*y+c*z,Y=e*x+f*y+g*z,Z=h*x+i*y+j*z
+  const N=h*nx+i*ny+j*nz
   const size=148+Z*5
-  const shine=Math.max(0,.42*nx-.62*ny+.6*N)
+  const shine=Math.max(0,.42*(a*nx+b*ny+c*nz)-.62*(e*nx+f*ny+g*nz)+.6*N)
   const d=2.55+Z*.52+shine+(line?1:0)
-  ctx.globalAlpha=Math.min(1,(.52+.17*Z)*(line?1.45:1)*(N<0?.54:1))
+  ctx.globalAlpha=Math.max(0,Math.min(1,(.52+.17*Z)*(line?1.45:1)*(N<0?.54:1)))
   ctx.fillStyle=shine>.81?'#7edcff':shine>.5?'#328aff':line?'#469aff':'#174fff'
-  ctx.fillRect((X*c-y*s)*size,(X*s+y*c)*size,d,d)
+  ctx.fillRect(X*size,Y*size,d,d)
  }
 }
-let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,time=0,last=0,frame
-const control=document.querySelector('#motion')
+let drag=null,time=0,last=0,released=-Infinity,dirty=true
+canvas.addEventListener('pointerdown',event=>{
+ if(drag || event.button!==0 || !event.isPrimary)return
+ canvas.setPointerCapture(event.pointerId)
+ drag={id:event.pointerId,x:event.clientX,y:event.clientY,scale:tau/canvas.clientWidth}
+ canvas.classList.add('dragging')
+})
+canvas.addEventListener('pointermove',event=>{
+ if(event.pointerId!==drag?.id)return
+ rotate(2,0,(event.clientX-drag.x)*drag.scale)
+ rotate(2,1,(event.clientY-drag.y)*drag.scale)
+ drag.x=event.clientX
+ drag.y=event.clientY
+ dirty=true
+})
+function release(event){
+ if(event.pointerId!==drag?.id)return
+ drag=null
+ canvas.classList.remove('dragging')
+ released=performance.now()
+}
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+ canvas.addEventListener(type,release)
+}
 function tick(now){
- if(now-last>40){
-  if(canvas.getBoundingClientRect().bottom>0){time+=Math.min(80,now-last)*.00039;draw(time)}
+ if(dirty || (!drag && now-last>=40)){
+  const rect=canvas.getBoundingClientRect()
+  if(rect.bottom>0 && rect.top<innerHeight){
+   if(!drag){
+    // Apply only the change in the original orbit, preserving the released pose.
+    const next=time+Math.min(80,now-last)*.00039*Math.max(0,Math.min(1,(now-released)/350))
+    rotate(0,1,-.42-.21*sin(time))
+    rotate(2,0,.31*(cos(next*.82)-cos(time*.82)))
+    rotate(0,1,.42+.21*sin(next))
+    time=next
+   }
+   draw()
+   dirty=false
+  }
   last=now
  }
- frame=requestAnimationFrame(tick)
+ requestAnimationFrame(tick)
 }
-function update(){
- cancelAnimationFrame(frame)
- control.setAttribute('aria-label',playing?'Pause animation':'Play animation')
- control.firstChild.src='icons/'+(playing?'pause':'play')+'.svg'
- if(playing)frame=requestAnimationFrame(tick)
-}
-control.onclick=()=>{playing=!playing;update()}
-draw(0);update()
+requestAnimationFrame(tick)
 
 document.querySelectorAll('.cards canvas').forEach((el,i)=>{
  el.width=800;el.height=440
@@ -118,3 +158,21 @@ document.querySelectorAll('.cards canvas').forEach((el,i)=>{
  }
 })
 
+
+const clock=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'})
+function updateTime(){document.querySelector('time').textContent=clock.format(new Date())}
+updateTime()
+setInterval(updateTime,1000)
+const copy=document.querySelector('#copy')
+let reset
+copy.onclick=async()=>{
+ const email=document.querySelector('.social a[href^=mailto]').href.slice(7)
+ try{
+  await navigator.clipboard.writeText(email)
+  copy.textContent='Copied!'
+  clearTimeout(reset)
+  reset=setTimeout(()=>copy.textContent='Copy email',1800)
+ }catch{
+  window.prompt('Copy this address',email)
+ }
+}
